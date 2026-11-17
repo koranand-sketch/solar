@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const path = require('path');
+const os = require('os');
 const fs = require('fs');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
@@ -15,7 +16,9 @@ const { GoogleAuth } = require('google-auth-library');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
-const uploadDir = path.resolve(process.env.UPLOAD_DIR || 'uploads');
+const uploadDir = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'uploads')
+  : path.resolve(process.env.UPLOAD_DIR || 'uploads');
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 const APP_TIMEZONE = process.env.APP_TIMEZONE || 'Asia/Bangkok';
 const JWT_ALGORITHM = 'HS256';
