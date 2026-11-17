@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS project_equipment_cut_sheets (
+  project_id BIGINT UNSIGNED PRIMARY KEY,
+  items JSON NOT NULL,
+  updated_by BIGINT UNSIGNED,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_cut_sheet_project FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+  CONSTRAINT fk_cut_sheet_user FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+);

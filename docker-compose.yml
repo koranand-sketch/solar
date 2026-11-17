@@ -1,0 +1,46 @@
+services:
+  app:
+    build: .
+    container_name: solar-inspection-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: solar_inspection
+      DB_USER: solar_user
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - uploads_data:/app/uploads
+
+  mysql:
+    image: mysql:8.4
+    container_name: solar-inspection-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: solar_inspection
+      MYSQL_USER: solar_user
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    ports:
+      # Bound to this machine only. Remove "127.0.0.1:" if you must reach MySQL from another computer
+      # (and then restrict it with a firewall).
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p$${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  mysql_data:
+  uploads_data:

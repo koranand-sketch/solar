@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 265 101" role="img" aria-labelledby="title">
+  <title id="title">AGRINER</title>
+  <g fill="none" stroke="currentColor" stroke-width="3">
+    <path d="M25 23h104M151 23h89a19 19 0 0 1 19 19v20a19 19 0 0 1-19 19H31A19 19 0 0 1 12 62V42a19 19 0 0 1 13-19Z"/>
+  </g>
+  <path fill="currentColor" d="M139 13c-10 4-11 13-4 19 9-4 12-11 8-20l-2-4Z"/>
+  <text x="30" y="69" fill="currentColor" font-family="Arial, Helvetica, sans-serif" font-size="43" font-weight="800" letter-spacing="1">AGRINER</text>
+</svg>

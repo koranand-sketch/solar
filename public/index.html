@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#058096">
+<title>Solar Inspect | ระบบตรวจสอบงานติดตั้ง</title>
+<link rel="stylesheet" href="/styles.css?v=20261115-boq-pdf-32">
+</head>
+<body>
+<div id="loginView" class="login-shell">
+  <div class="login-card">
+    <img class="brand-logo login-brand-logo" src="/agriner-logo.svg" alt="AGRINER">
+    <form id="loginForm">
+      <fieldset class="login-role-fieldset">
+        <legend>เข้าสู่ระบบในฐานะ</legend>
+        <input id="loginRole" type="hidden" value="field_worker">
+        <div class="login-role-options" role="group" aria-label="เลือกประเภทผู้ใช้งาน">
+          <button class="login-role-card" type="button" data-login-role="reviewer" aria-pressed="false"><span class="login-role-icon" aria-hidden="true"><img class="reviewer-icon" src="/working.png" alt=""></span><span>ผู้ดูแล</span></button>
+          <button class="login-role-card is-selected" type="button" data-login-role="field_worker" aria-pressed="true"><span class="login-role-icon" aria-hidden="true"><img class="field-worker-icon" src="/man.png" alt=""></span><span>ผู้ลงพื้นที่</span></button>
+        </div>
+      </fieldset>
+      <label>อีเมล<input id="email" type="email" autocomplete="username" required placeholder="name@company.com"></label>
+      <label>รหัสผ่าน<input id="password" type="password" autocomplete="current-password" required placeholder="รหัสผ่าน"></label>
+      <button class="btn primary full" type="submit">เข้าสู่ระบบ</button>
+      <p id="loginError" class="error"></p>
+    </form>
+    <button id="registerBtn" class="btn secondary full" type="button">สมัครเป็นพนักงานลงพื้นที่</button>
+  </div>
+</div>
+<div id="appView" class="app-shell hidden">
+  <aside id="sidebar" class="sidebar">
+    <div class="side-brand"><img class="brand-logo sidebar-brand-logo" src="/agriner-logo.svg" alt="AGRINER"></div>
+    <nav>
+      <button class="nav-link active" data-page="dashboard">▦ <span>ภาพรวม</span></button>
+      <button class="nav-link" data-page="projects">▤ <span>โครงการตรวจสอบ</span></button>
+      <button class="nav-link" data-page="completed-projects">✓ <span>งานเสร็จสิ้น</span></button>
+      <button class="nav-link nav-sub-link" data-page="survey-projects">↳ <span>สำรวจหน้างาน</span></button>
+      <button class="nav-link nav-sub-link" data-page="boq-projects">↳ <span>BOQ</span></button>
+      <button class="nav-link nav-sub-link boq-nav-sub-link" data-page="boq-installer-projects" data-boq-section-link="installer">↳ <span>ผู้ติดตั้ง</span></button>
+      <button class="nav-link nav-sub-link boq-nav-sub-link" data-page="boq-contractor-projects" data-boq-section-link="contractor">↳ <span>ผู้รับเหมา</span></button>
+      <button class="nav-link nav-sub-link" data-page="installation-projects">↳ <span>ตรวจสอบอุปกรณ์</span></button>
+      <button class="nav-link nav-sub-link" data-page="cut-sheet-projects">↳ <span>ใบตัดสต็อกอุปกรณ์</span></button>
+      <button class="nav-link" data-page="tracking">☷ <span>ติดตามสถานะ</span></button>
+      <button class="nav-link admin-only" data-page="service-calendar">▦ <span>ปฏิทินบริการ</span></button>
+      <button class="nav-link admin-only" data-page="checklist">☷ <span>จัดการรายการตรวจ</span></button>
+      <button class="nav-link admin-only" data-page="users">♙ <span>ผู้ใช้งาน</span></button>
+    </nav>
+    <div class="sidebar-bottom"><button id="profileButton" class="user-badge profile-button" type="button" aria-label="เปิดหน้าโปรไฟล์"><span class="avatar" id="sideAvatarWrap"><span class="avatar-fallback">SI</span><img id="sideAvatar" alt="" hidden></span><span class="profile-user-text"><b id="sideName">ผู้ใช้งาน</b><small id="sideRole">ผู้ตรวจสอบ</small></span></button><button id="logoutBtn" class="btn ghost full">ออกจากระบบ</button></div>
+  </aside>
+  <button id="sidebarBackdrop" class="sidebar-backdrop" type="button" aria-label="ปิดเมนู" hidden></button>
+  <main class="main">
+    <header class="topbar"><button id="menuBtn" class="icon-btn" aria-label="เปิดเมนู" aria-expanded="false" aria-controls="sidebar">☰</button><div><p class="eyebrow">ระบบจัดการโครงการโซลาร์เซลล์</p><h2 id="pageTitle">ภาพรวม</h2></div><span class="online-pill"><i></i> ระบบพร้อมใช้งาน</span></header>
+    <section id="notice" class="notice hidden"></section>
+    <section id="pageContent"></section>
+  <footer>Solar Inspect · ระบบตรวจสอบงานติดตั้งโซลาร์เซลล์</footer>
+  </main>
+  </div>
+  <div id="modalRoot"></div>
+  <script src="/app.js?v=20261115-boq-pdf-32"></script>
+</body></html>

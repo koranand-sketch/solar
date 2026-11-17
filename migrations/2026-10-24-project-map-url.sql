@@ -1,0 +1,2 @@
+ALTER TABLE projects
+  ADD COLUMN site_map_url VARCHAR(2048) NULL;
