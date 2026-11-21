@@ -1,10 +1,10 @@
-node_modules
+**/node_modules
 npm-debug.log
 .env
 .git
 .gitignore
-uploads/*
-!uploads/.gitkeep
+backend/uploads/*
+!backend/uploads/.gitkeep
 *.log
 Dockerfile
 docker-compose.yml

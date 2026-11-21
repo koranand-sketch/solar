@@ -1,10 +1,10 @@
-require('dotenv').config();
+require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
 const bcrypt = require('bcryptjs');
 const mysql = require('mysql2/promise');
 (async()=>{
   const [,,full_name,email,password] = process.argv;
   if(!full_name || !email || !password || password.length<10){
-    console.error('Usage: node scripts/create-admin.js "Admin Name" admin@example.com "StrongPassword10+"');
+    console.error('Usage: node scripts/create-admin.js "Admin Name" admin@example.com "StrongPassword10+" (run from backend/, or use node backend/scripts/create-admin.js from the project root)');
     process.exit(1);
   }
   const db=await mysql.createConnection({

@@ -3,9 +3,11 @@ FROM node:22-alpine
 RUN apk add --no-cache font-noto font-noto-thai
 ENV NODE_ENV=production
 WORKDIR /app
-COPY package*.json ./
-RUN npm ci --omit=dev
-COPY . .
+COPY backend/package*.json ./backend/
+RUN cd backend && npm ci --omit=dev
+COPY backend/ ./backend/
+COPY frontend/ ./frontend/
+WORKDIR /app/backend
 RUN mkdir -p uploads
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \

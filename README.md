@@ -23,7 +23,7 @@
 - ดาวน์โหลดรายงาน PDF
 - Audit log สำหรับเหตุการณ์หลัก
 
-> รายการตรวจใน `schema.sql` เป็นตัวอย่างตั้งต้นเท่านั้น ต้องตรวจทานกับแบบตรวจสอบของบริษัท คู่มือผู้ผลิต และมาตรฐานที่โครงการใช้งานก่อนใช้จริง
+> รายการตรวจใน `backend/schema.sql` เป็นตัวอย่างตั้งต้นเท่านั้น ต้องตรวจทานกับแบบตรวจสอบของบริษัท คู่มือผู้ผลิต และมาตรฐานที่โครงการใช้งานก่อนใช้จริง
 
 ## ความต้องการ
 - Node.js 22 ขึ้นไป (ตรงกับ Docker image)
@@ -32,19 +32,19 @@
 
 ## ติดตั้งแบบ Local
 1. ติดตั้ง Node.js และ MySQL
-2. สร้างฐานข้อมูล/ตาราง/ข้อมูล checklist โดย import `schema.sql` ผ่าน MySQL Workbench หรือ phpMyAdmin
+2. สร้างฐานข้อมูล/ตาราง/ข้อมูล checklist โดย import `backend/schema.sql` ผ่าน MySQL Workbench หรือ phpMyAdmin
 3. คัดลอก `.env.example` เป็น `.env` แล้วใส่ค่าการเชื่อมต่อฐานข้อมูลและ `JWT_SECRET` ที่สุ่มยาวอย่างน้อย 32 ตัวอักษร
 4. ติดตั้ง dependencies:
    ```bash
-   npm install
+   npm ci --prefix backend
    ```
 5. สร้างบัญชี Admin:
    ```bash
-   node scripts/create-admin.js "ชื่อผู้ดูแล" admin@example.com "รหัสผ่านอย่างน้อย10ตัว"
+   node backend/scripts/create-admin.js "ชื่อผู้ดูแล" admin@example.com "รหัสผ่านอย่างน้อย10ตัว"
    ```
 6. เริ่มระบบ:
    ```bash
-   npm start
+   npm --prefix backend start
    ```
 7. เปิด `http://localhost:3000` และเข้าสู่ระบบด้วยบัญชีที่สร้างไว้
 
@@ -60,11 +60,25 @@ DB_NAME=solar_inspection
 UPLOAD_DIR=uploads
 ```
 
-ตัวแปรเสริม (ไม่บังคับ): `APP_TIMEZONE` (ค่าเริ่มต้น `Asia/Bangkok` ใช้กับวันที่ใน PDF), `TRUST_PROXY` (ตั้งเมื่อรันหลัง reverse proxy เพื่อให้ระบบกันเดารหัสผ่านและ audit log เห็น IP จริง เช่น `1`), `CORS_ORIGIN` (รายชื่อโดเมนที่อนุญาตเรียก API ข้ามเว็บ ค่าเริ่มต้นคือไม่เปิด CORS เพราะหน้าเว็บอยู่โดเมนเดียวกับ API), `PDF_FONT_THAI` / `PDF_FONT_THAI_BOLD` / `PDF_FONT_LATIN` / `PDF_FONT_LATIN_BOLD` (พาธฟอนต์ PDF กรณีระบบหาไม่เจอ หรือวางไฟล์ `NotoSansThai-*.ttf` ไว้ในโฟลเดอร์ `fonts/`)
+ตัวแปรเสริม (ไม่บังคับ): `APP_TIMEZONE` (ค่าเริ่มต้น `Asia/Bangkok` ใช้กับวันที่ใน PDF), `TRUST_PROXY` (ตั้งเมื่อรันหลัง reverse proxy เพื่อให้ระบบกันเดารหัสผ่านและ audit log เห็น IP จริง เช่น `1`), `CORS_ORIGIN` (รายชื่อโดเมนที่อนุญาตเรียก API ข้ามเว็บ ค่าเริ่มต้นคือไม่เปิด CORS เพราะหน้าเว็บอยู่โดเมนเดียวกับ API), `PDF_FONT_THAI` / `PDF_FONT_THAI_BOLD` / `PDF_FONT_LATIN` / `PDF_FONT_LATIN_BOLD` (พาธฟอนต์ PDF กรณีระบบหาไม่เจอ หรือวางไฟล์ `NotoSansThai-*.ttf` ไว้ใน `backend/fonts/`)
 
 ระบบจะไม่เริ่มทำงานถ้าไม่ได้ตั้ง `JWT_SECRET` และใน production (`NODE_ENV=production`) จะปฏิเสธ secret ที่สั้นกว่า 32 ตัวอักษรหรือยังเป็นค่าตัวอย่าง
 
-เมื่อรันบน Vercel ระบบใช้ `/tmp/uploads` สำหรับไฟล์ชั่วคราว ซึ่งอาจถูกลบเมื่อ function หยุดหรือเริ่ม instance ใหม่ จึงไม่ควรใช้เป็นที่เก็บรูปถาวร ให้ตั้งค่า Google Drive สำหรับเก็บไฟล์ที่ต้องคงอยู่
+เมื่อรันบน Vercel ระบบใช้ `/tmp/uploads` สำหรับไฟล์ชั่วคราว ซึ่งอาจถูกลบเมื่อ function หยุดหรือเริ่ม instance ใหม่ รูปหลักฐานการตรวจรองรับการเก็บถาวรบน Google Drive เมื่อกำหนดค่าด้านล่าง ส่วนรูปโปรไฟล์และรูปสำรวจไซต์ยังใช้พื้นที่ชั่วคราว จึงอาจสูญหายเมื่อเปลี่ยน instance และไม่ควรใช้เป็นที่เก็บถาวร
+
+## Deploy บน Vercel
+
+ตั้งค่า Environment Variables ใน Project Settings ของ Vercel (Production และ Preview ตามต้องการ) ก่อน deploy:
+
+- `JWT_SECRET`: สุ่มใหม่และไม่ซ้ำ อย่างน้อย 32 ตัวอักษร ห้ามใช้ค่าที่เคยส่งในแชตหรือค่าในตัวอย่าง
+- `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`: ข้อมูล MySQL ภายนอกที่ Vercel เชื่อมต่อได้ ห้ามใช้ `localhost` หรือบัญชี `root`
+- `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_DRIVE_FOLDER_ID`: ตั้งค่าเพื่อเก็บรูปหลักฐานการตรวจใน Google Drive (รายละเอียดด้านล่าง)
+
+โปรเจกต์ export Express app สำหรับ Vercel โดยไม่เรียก `app.listen()` ใน serverless runtime และทำการเชื่อมต่อ/อัปเกรดฐานข้อมูลแบบ lazy เพียงครั้งเดียวต่อ instance หากการเชื่อมต่อล้มเหลว API ตอบ HTTP 503 และลอง initialize ใหม่ในคำขอถัดไป ไฟล์ `vercel.json` รวมไฟล์หน้าเว็บและฟอนต์ PDF ภาษาไทยไว้ใน Function
+
+ฐานข้อมูลต้องมี schema พื้นฐานจาก `backend/schema.sql` ก่อน deploy ครั้งแรก และบัญชี DB ต้องได้รับสิทธิ์ที่จำเป็นต่อ migration ที่แอปรันอัตโนมัติ เมื่อเปลี่ยน schema ให้ตรวจสอบ migration และสิทธิ์ DB ก่อน deploy
+
+ตรวจสอบในเครื่องด้วย `npm --prefix backend start` แล้วเปิด `http://localhost:3000`; ตรวจ syntax ด้วย `node --check backend/server.js` และตรวจ JSON config ด้วย `node -e "JSON.parse(require('fs').readFileSync('vercel.json'))"`. หลังตั้งค่า Environment Variables แล้ว push branch ที่เชื่อมกับ Vercel หรือกด Redeploy ในหน้า Deployments
 
 สร้างผู้ใช้ฐานข้อมูลโดยใช้บัญชีที่มีสิทธิ์เฉพาะฐานข้อมูลนี้ แทนการใช้ root ใน production
 
@@ -103,7 +117,7 @@ ALTER TABLE inspection_photos
   ADD COLUMN drive_file_id VARCHAR(255) NULL,
   ADD COLUMN drive_web_view_link TEXT NULL;
 ```
-หากยังไม่ได้สร้างฐานข้อมูล ให้ import `schema.sql` ฉบับนี้แทน
+หากยังไม่ได้สร้างฐานข้อมูล ให้ import `backend/schema.sql` ฉบับนี้แทน
 
 ## API หลัก
 | Method | Endpoint | สิทธิ์ | หน้าที่ |
@@ -127,18 +141,25 @@ ALTER TABLE inspection_photos
 ## โครงสร้างไฟล์
 ```text
 solar-inspection-system/
-├── public/
+├── frontend/
 │   ├── index.html
 │   ├── styles.css
 │   └── app.js
-├── scripts/
-│   └── create-admin.js
-├── uploads/
+├── backend/
+│   ├── fonts/
+│   ├── migrations/
+│   ├── scripts/
+│   ├── tests/
+│   ├── uploads/
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── schema.sql
+│   └── server.js
 ├── .env.example
 ├── .gitignore
-├── package.json
-├── schema.sql
-├── server.js
+├── docker-compose.yml
+├── Dockerfile
+├── server.js          # Vercel entrypoint
 └── README.md
 ```
 
@@ -151,9 +172,9 @@ solar-inspection-system/
 ## ก่อนนำขึ้นใช้งานจริง
 - ใช้ HTTPS (เช่น reverse proxy) และตั้ง `TRUST_PROXY`, เปลี่ยน JWT secret, ตั้ง `CORS_ORIGIN` เฉพาะเมื่อมีเว็บอื่นเรียก API
 - ตั้งค่า backup ฐานข้อมูลและโฟลเดอร์ uploads
-- ผู้ลงพื้นที่ทุกคนเปิดดูและบันทึกผลได้ทุกโครงการ (เป็นพฤติกรรมของระบบ) หากต้องจำกัดเฉพาะโครงการที่ได้รับมอบหมาย ต้องเพิ่มเงื่อนไขในฟังก์ชัน `canAccessProject`
+- ผู้ลงพื้นที่เปิดดูและบันทึกข้อมูลได้เฉพาะโครงการที่ได้รับมอบหมายหรือเป็นผู้รับผิดชอบในโครงการนั้น ผู้ดูแลระบบเข้าถึงได้ทุกโครงการ
 - Container ยังรันด้วยผู้ใช้ root เพื่อให้เขียน volume `uploads_data` เดิมได้ หากต้องการเข้มงวดขึ้น ให้เปลี่ยนเจ้าของโฟลเดอร์ uploads แล้วเพิ่ม `USER node` ใน Dockerfile
-- ตรวจทานรายการตรวจใน `schema.sql` กับแบบตรวจของบริษัทก่อนใช้จริง
+- ตรวจทานรายการตรวจใน `backend/schema.sql` กับแบบตรวจของบริษัทก่อนใช้จริง
 
 ## ทดสอบระบบ
-`tests/smoke.js` เป็นชุดทดสอบแบบ end-to-end (69 รายการ) ต้องมีฐานข้อมูลเปล่าที่สร้างจาก `schema.sql` และเซิร์ฟเวอร์ที่รันอยู่ ดูตัวอย่างการรันใน `tests/run.sh`
+`backend/tests/smoke.js` เป็นชุดทดสอบแบบ end-to-end (145 รายการ) ต้องมีฐานข้อมูลทดสอบที่สร้างจาก `backend/schema.sql` และเซิร์ฟเวอร์ที่รันอยู่ ดูตัวอย่างการรันใน `backend/tests/run.sh` สคริปต์ดังกล่าวจะลบฐานข้อมูล `solar_inspection` ก่อนทดสอบ ห้ามรันกับฐานข้อมูล production

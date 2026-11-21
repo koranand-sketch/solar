@@ -1,6 +1,6 @@
 const $ = s => document.querySelector(s);
 let token = localStorage.getItem('solar_token') || '';
-let currentUser = null, currentPage = 'dashboard', currentProject = null, currentProjectReturnPage='projects', currentWorkflow = '', currentCanEditProject=false, currentWorkStage='survey', currentBoqSection='installer', presenceTimer = null, sideAvatarUrl = null, profilePreviewUrl = null;
+let currentUser = null, currentPage = 'dashboard', currentProject = null, currentProjectReturnPage='projects', currentWorkflow = '', currentCanEditProject=false, currentWorkStage='survey', currentBoqSection='installer', currentCutSheetAssignee='', presenceTimer = null, sideAvatarUrl = null, profilePreviewUrl = null;
 const equipmentCutSheetColumns=[
  [
   {id:'box',label:'BOX'},
@@ -129,12 +129,107 @@ async function profilePage(){
  $('#profileForm').onsubmit=async event=>{event.preventDefault();const form=event.currentTarget,data=new FormData(form),error=$('#profileError');error.textContent='';if(data.get('new_password')!==data.get('new_password_confirm')){error.textContent='รหัสผ่านใหม่และการยืนยันไม่ตรงกัน';return}data.delete('new_password_confirm');try{const result=await api('/auth/profile',{method:'PUT',body:data});currentUser=result.user;updateSidebarUser();showNotice('บันทึกโปรไฟล์เรียบร้อยแล้ว');await profilePage()}catch(err){error.textContent=err.message}};
 }
 async function dashboard(){
- const d=await api('/dashboard'),p=d.projects||{},i=d.inspections||{};
+ const [d,calendarResponse]=await Promise.all([
+  api('/dashboard'),
+  currentUser.role==='admin'?api('/service-calendar'):api('/project-tracking')
+ ]);
+ const p=d.projects||{},i=d.inspections||{};
+ const projectTotal=Number(p.total)||0,inProgress=Number(p.in_progress)||0,completed=Number(p.completed)||0;
+ const otherProjects=Math.max(0,projectTotal-inProgress-completed);
+ const projectPercent=value=>projectTotal?Math.round(value/projectTotal*100):0;
+ const inspectionBreakdown=[
+  {key:'pass',label:'รายการผ่าน',value:Number(i.passed)||0,color:'#188a68'},
+  {key:'fail',label:'รายการไม่ผ่าน',value:Number(i.failed)||0,color:'#d85d5d'},
+  {key:'pending',label:'ยังไม่ตรวจ',value:Number(i.pending)||0,color:'#e4a344'},
+  {key:'na',label:'ไม่เกี่ยวข้อง',value:Number(i.not_applicable)||0,color:'#9aadb1'}
+ ];
+ const inspectionTotal=inspectionBreakdown.reduce((sum,item)=>sum+item.value,0);
+ let donutOffset=0;
+ const donutStops=inspectionBreakdown.map(item=>{
+  const start=donutOffset;
+  donutOffset+=inspectionTotal?item.value/inspectionTotal*100:0;
+  return `${item.color} ${start}% ${donutOffset}%`;
+ });
+ const donutBackground=inspectionTotal?`conic-gradient(${donutStops.join(',')})`:'conic-gradient(#e6eeee 0% 100%)';
+ const dashboardEvents=currentUser.role==='admin'
+  ?calendarResponse.events||[]
+  :dashboardTrackingEvents(calendarResponse);
+ const count=value=>new Intl.NumberFormat('th-TH').format(value);
  $('#pageContent').innerHTML=`<div class="page-head"><div><h3>สวัสดี ${esc(currentUser.name)} 👋</h3><p>ภาพรวมสถานะการตรวจสอบงานติดตั้งในระบบ</p></div><button class="btn primary" id="goProjects">ดูโครงการทั้งหมด →</button></div>
- <div class="stats"><div class="stat"><div class="label">โครงการทั้งหมด</div><div class="number">${p.total||0}</div><div class="hint">โครงการในระบบ</div></div><div class="stat"><div class="label">กำลังดำเนินการ</div><div class="number">${p.in_progress||0}</div><div class="hint">รอตรวจและติดตามงาน</div></div><div class="stat"><div class="label">รายการผ่าน</div><div class="number">${i.passed||0}</div><div class="hint">ผลตรวจที่บันทึกแล้ว</div></div><div class="stat"><div class="label">รายการไม่ผ่าน</div><div class="number">${i.failed||0}</div><div class="hint">ควรติดตามแก้ไข</div></div></div>
- <div class="panel"><div class="panel-head"><h3>โครงการล่าสุด</h3><button class="btn secondary" id="recentAll">ดูทั้งหมด</button></div><div id="recentProjects" class="project-grid"><div class="empty">กำลังโหลดข้อมูล...</div></div></div>`;
+ <div class="stats dashboard-stats">
+  <div class="stat dashboard-stat"><div class="dashboard-stat-top"><div class="label">โครงการทั้งหมด</div><span class="dashboard-stat-icon projects" aria-hidden="true">▦</span></div><div class="number">${count(projectTotal)}</div><div class="hint">โครงการในระบบ</div></div>
+  <div class="stat dashboard-stat"><div class="dashboard-stat-top"><div class="label">กำลังดำเนินการ</div><span class="dashboard-stat-icon active" aria-hidden="true">↗</span></div><div class="number">${count(inProgress)}</div><div class="hint">รอตรวจและติดตามงาน</div></div>
+  <div class="stat dashboard-stat"><div class="dashboard-stat-top"><div class="label">รายการผ่าน</div><span class="dashboard-stat-icon passed" aria-hidden="true">✓</span></div><div class="number">${count(Number(i.passed)||0)}</div><div class="hint">ผลตรวจที่บันทึกแล้ว</div></div>
+  <div class="stat dashboard-stat"><div class="dashboard-stat-top"><div class="label">รายการไม่ผ่าน</div><span class="dashboard-stat-icon failed" aria-hidden="true">!</span></div><div class="number">${count(Number(i.failed)||0)}</div><div class="hint">ควรติดตามแก้ไข</div></div>
+ </div>
+ <div class="dashboard-insights">
+  <section class="panel dashboard-analytics-panel">
+   <div class="dashboard-section-heading"><div><p class="dashboard-kicker">PROJECT & INSPECTION</p><h3>ภาพรวมผลดำเนินงาน</h3></div><span class="dashboard-period">ข้อมูลปัจจุบัน</span></div>
+   <div class="dashboard-chart-grid">
+    <div class="dashboard-mini-chart">
+     <div class="dashboard-chart-heading"><span class="dashboard-chart-icon project-chart-icon" aria-hidden="true">▥</span><div><h4>สถานะโครงการ</h4><p>สัดส่วนโครงการในระบบ</p></div></div>
+     <div class="dashboard-project-total"><strong>${count(projectTotal)}</strong><span>โครงการทั้งหมด</span></div>
+     <div class="dashboard-status-bars" role="img" aria-label="โครงการ ${projectTotal} รายการ กำลังดำเนินการ ${inProgress} เสร็จสิ้น ${completed} อื่น ๆ ${otherProjects}">
+      <div class="dashboard-status-row"><div><span>กำลังดำเนินการ</span><b>${count(inProgress)}</b></div><div class="dashboard-bar-track"><span class="in-progress" style="width:${projectPercent(inProgress)}%"></span></div></div>
+      <div class="dashboard-status-row"><div><span>เสร็จสิ้น</span><b>${count(completed)}</b></div><div class="dashboard-bar-track"><span class="completed" style="width:${projectPercent(completed)}%"></span></div></div>
+      <div class="dashboard-status-row"><div><span>อื่น ๆ / ยังไม่เริ่ม</span><b>${count(otherProjects)}</b></div><div class="dashboard-bar-track"><span class="other" style="width:${projectPercent(otherProjects)}%"></span></div></div>
+     </div>
+    </div>
+    <div class="dashboard-mini-chart dashboard-inspection-chart">
+     <div class="dashboard-chart-heading"><span class="dashboard-chart-icon inspection-chart-icon" aria-hidden="true">◔</span><div><h4>ผลการตรวจ</h4><p>สรุปรายการตรวจทั้งหมด</p></div></div>
+     <div class="dashboard-inspection-summary">
+      <div class="dashboard-donut" role="img" aria-label="ผลตรวจรวม ${count(inspectionTotal)} รายการ" style="background:${donutBackground}"><div class="dashboard-donut-center"><strong>${count(inspectionTotal)}</strong><span>รายการ</span></div></div>
+      <div class="dashboard-chart-legend">${inspectionBreakdown.map(item=>`<div class="dashboard-legend-item"><span class="dashboard-legend-dot ${item.key}"></span><span>${item.label}</span><b>${count(item.value)}</b></div>`).join('')}</div>
+     </div>
+    </div>
+   </div>
+  </section>
+  <section class="panel dashboard-calendar-panel"><div id="dashboardCalendar"></div></section>
+ </div>
+ <div class="panel dashboard-recent-panel"><div class="panel-head"><div><p class="dashboard-kicker">LATEST PROJECTS</p><h3>โครงการล่าสุด</h3></div><button class="btn secondary" id="recentAll">ดูทั้งหมด</button></div><div id="recentProjects" class="project-grid"><div class="empty">กำลังโหลดข้อมูล...</div></div></div>`;
  $('#goProjects').onclick=()=>setPage('projects');$('#recentAll').onclick=()=>setPage('projects');
+ let calendarMonth=new Date();calendarMonth.setDate(1);calendarMonth.setHours(0,0,0,0);
+ const drawDashboardCalendar=()=>{
+  const year=calendarMonth.getFullYear(),monthIndex=calendarMonth.getMonth(),monthKey=`${year}-${String(monthIndex+1).padStart(2,'0')}`;
+  const firstDay=new Date(year,monthIndex,1).getDay(),daysInMonth=new Date(year,monthIndex+1,0).getDate();
+  const monthEvents=dashboardEvents.filter(event=>String(event.date||'').startsWith(monthKey)).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.time||'').localeCompare(String(b.time||'')));
+  const eventsByDate=new Map();
+  monthEvents.forEach(event=>{const list=eventsByDate.get(event.date)||[];list.push(event);eventsByDate.set(event.date,list)});
+  const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const cells=Array(firstDay).fill('<div class="dashboard-calendar-day empty" aria-hidden="true"></div>');
+  for(let day=1;day<=daysInMonth;day++){
+   const date=`${monthKey}-${String(day).padStart(2,'0')}`,dayEvents=eventsByDate.get(date)||[];
+   const eventDescription=dayEvents.map(event=>event.title||'นัดหมาย').join(', ');
+   cells.push(`<div class="dashboard-calendar-day ${date===today?'today':''} ${dayEvents.length?'has-events':''}" aria-label="${esc(`${day} ${eventDescription}`)}"><span class="dashboard-calendar-date">${day}</span><div class="dashboard-calendar-dots">${dayEvents.slice(0,3).map(event=>`<i class="${event.completed?'complete':event.type==='manual'?'manual':'scheduled'}" title="${esc(event.title||'นัดหมาย')}"></i>`).join('')}${dayEvents.length>3?`<small>+${dayEvents.length-3}</small>`:''}</div></div>`);
+  }
+  while(cells.length%7)cells.push('<div class="dashboard-calendar-day empty" aria-hidden="true"></div>');
+  const futureEvents=monthEvents.filter(event=>String(event.date)>=today).slice(0,3);
+  const typeLabels={installation:'นัดติดตั้ง',commissioning:'Commissioning',monthly_report:'รายงานเดือนแรก',annual_report:'รายงานประจำปี',cleaning:'ล้างแผง',manual:'นัดหมาย'};
+  const agenda=futureEvents.length?futureEvents.map(event=>{
+   const title=event.title||typeLabels[event.type]||'นัดหมาย';
+   const details=[event.time,event.project_name||event.customer_name].filter(Boolean).map(esc).join(' · ');
+   const dateLabel=new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'short'}).format(new Date(`${event.date}T00:00:00`));
+   return `<div class="dashboard-agenda-item"><span class="dashboard-agenda-date">${dateLabel}</span><div class="dashboard-agenda-copy"><b>${esc(title)}</b><small>${details||'กำหนดการบริการ'}</small></div>${event.project_id?`<button type="button" class="dashboard-open-event" data-id="${esc(event.project_id)}" aria-label="เปิดโครงการ ${esc(event.project_name||'')}">›</button>`:''}</div>`;
+  }).join(''):'<div class="dashboard-calendar-empty">ไม่มีนัดหมายที่กำลังจะถึงในเดือนนี้</div>';
+  const monthTitle=new Intl.DateTimeFormat('th-TH',{month:'long',year:'numeric'}).format(calendarMonth);
+  const openLabel=currentUser.role==='admin'?'ปฏิทินบริการ':'ติดตามสถานะ';
+  $('#dashboardCalendar').innerHTML=`<div class="dashboard-calendar-heading"><div><p class="dashboard-kicker">SCHEDULE</p><h3>ปฏิทินงาน</h3><p>${currentUser.role==='admin'?'นัดหมายและกำหนดการบริการ':'นัดติดตั้งและ Commissioning'}</p></div><button type="button" class="btn secondary" id="dashboardCalendarAll">${openLabel}</button></div><div class="dashboard-calendar-month"><button type="button" id="dashboardCalendarPrev" aria-label="เดือนก่อนหน้า">‹</button><b>${monthTitle}</b><button type="button" id="dashboardCalendarNext" aria-label="เดือนถัดไป">›</button></div><div class="dashboard-calendar-grid dashboard-calendar-weekdays">${['อา','จ','อ','พ','พฤ','ศ','ส'].map(day=>`<span>${day}</span>`).join('')}</div><div class="dashboard-calendar-grid">${cells.join('')}</div><div class="dashboard-agenda-heading"><h4>นัดหมายใกล้ถึง</h4><span class="tag">${monthEvents.length} รายการ</span></div><div class="dashboard-agenda">${agenda}</div>`;
+  $('#dashboardCalendarPrev').onclick=()=>{calendarMonth.setMonth(calendarMonth.getMonth()-1);drawDashboardCalendar()};
+  $('#dashboardCalendarNext').onclick=()=>{calendarMonth.setMonth(calendarMonth.getMonth()+1);drawDashboardCalendar()};
+  $('#dashboardCalendarAll').onclick=()=>setPage(currentUser.role==='admin'?'service-calendar':'tracking');
+  $$('.dashboard-open-event').forEach(button=>button.onclick=()=>openProject(button.dataset.id,'dashboard'));
+ };
+ drawDashboardCalendar();
  const rows=await api('/projects');$('#recentProjects').innerHTML=rows.slice(0,4).map(projectCard).join('')||'<div class="empty">ยังไม่มีโครงการ เริ่มต้นด้วยการสร้างโครงการใหม่</div>';wireProjectCards();
+}
+function dashboardTrackingEvents(projects){
+ return projects.flatMap(project=>{
+  const tracking=project.tracking||{},checks=tracking.checks||{};
+  return [
+   {type:'installation',date:tracking.installation_date,time:tracking.installation_time,title:'นัดติดตั้ง',completed:Boolean(checks.installation)},
+   {type:'commissioning',date:tracking.commissioning_date,time:tracking.commissioning_time,title:'Commissioning',completed:Boolean(checks.commissioning)}
+  ].filter(event=>/^\d{4}-\d{2}-\d{2}$/.test(event.date||'')).map(event=>({...event,project_id:project.id,project_name:project.project_name,project_code:project.project_code,customer_name:project.customer_name}));
+ });
 }
 function workflowLabel(s){return lifecycleStageLabels[s]||({unassigned:'รอมอบหมาย',assigned:'มอบหมายแล้ว',in_progress:'กำลังดำเนินงาน',submitted:'รอตรวจรับ',changes_requested:'ส่งกลับแก้ไข',approved:'งานเสร็จสิ้น'})[s]||'รอมอบหมาย'}
 function workflowClass(s){return ({completed:'pass',approved:'pass',warranty:'pass',submitted:'na',changes_requested:'fail',in_progress:'pending',assigned:'pending',unassigned:'pending'})[s]||'pending'}
@@ -207,9 +302,12 @@ async function stageProjects(){
   const filtered=rows.filter(project=>[project.project_code,project.project_name,project.customer_name,project.site_address].join(' ').toLocaleLowerCase().includes(search));
   results.innerHTML=filtered.length?`<div class="table-wrap"><table class="stage-project-table"><thead><tr><th>โครงการ</th><th>ลูกค้า / สถานที่</th><th>สถานะโครงการ</th><th>ตรวจติดตั้ง</th><th></th></tr></thead><tbody>${filtered.map(project=>{
    const total=Number(project.item_count)||0,checked=Number(project.checked_count)||0,pct=total?Math.round(checked/total*100):0;
-   return `<tr><td><b>${esc(project.project_name)}</b><div class="small muted">${esc(project.project_code)}</div></td><td>${esc(project.customer_name||'-')}<div class="small muted">${esc(project.site_address||'ไม่ระบุที่อยู่')}</div></td><td><span class="tag ${workflowClass(project.workflow_status)}">${workflowLabel(project.workflow_status)}</span></td><td>${checked}/${total} รายการ<div class="small muted">${pct}%</div></td><td><button class="btn primary open-stage-project" data-id="${esc(project.id)}">${page.action}</button></td></tr>`;
+   const assignedCutSheetButtons=currentPage==='cut-sheet-projects'?`<button class="btn secondary open-assigned-cut-sheet" data-id="${esc(project.id)}" data-assignee="installer">ตัดสต็อกผู้ติดตั้ง</button><button class="btn secondary open-assigned-cut-sheet" data-id="${esc(project.id)}" data-assignee="contractor">ตัดสต็อกผู้รับเหมา</button>`:'';
+   const stageActionButton=currentPage==='cut-sheet-projects'?'':`<button class="btn primary open-stage-project" data-id="${esc(project.id)}">${page.action}</button>`;
+   return `<tr><td><b>${esc(project.project_name)}</b><div class="small muted">${esc(project.project_code)}</div></td><td>${esc(project.customer_name||'-')}<div class="small muted">${esc(project.site_address||'ไม่ระบุที่อยู่')}</div></td><td><span class="tag ${workflowClass(project.workflow_status)}">${workflowLabel(project.workflow_status)}</span></td><td>${checked}/${total} รายการ<div class="small muted">${pct}%</div></td><td><div class="stage-project-actions">${stageActionButton}${assignedCutSheetButtons}</div></td></tr>`;
   }).join('')}</tbody></table></div>`:'<div class="empty">ไม่พบโครงการที่ตรงกับคำค้นหา</div>';
   $$('.open-stage-project').forEach(button=>button.onclick=()=>openProject(button.dataset.id,currentPage));
+  $$('.open-assigned-cut-sheet').forEach(button=>button.onclick=()=>openProject(button.dataset.id,currentPage,'cut-sheet-projects',button.dataset.assignee).catch(error=>showNotice(error.message,true)));
  };
  $('#stageProjectSearch').addEventListener('input',drawRows);
  drawRows();
@@ -314,13 +412,15 @@ async function projectModal(){
  $('#closeModal').onclick=closeModal;$('#cancelModal').onclick=closeModal;
  $('#projectForm').onsubmit=async event=>{event.preventDefault();const payload=Object.fromEntries(new FormData(event.currentTarget));const mapUrl=normalizeGoogleMapsUrl(payload.site_map_url);if(payload.site_map_url&&!mapUrl){$('#projectFormError').textContent='กรุณากรอกลิงก์ Google Maps ที่ขึ้นต้นด้วย HTTPS ให้ถูกต้อง';return}payload.site_map_url=mapUrl;try{await api('/projects',{method:'POST',body:JSON.stringify(payload)});closeModal();showNotice('สร้างโครงการเรียบร้อยแล้ว');projects()}catch(error){showNotice(error.message,true)}};
 }
-async function openProject(id,returnPage=currentProjectReturnPage){
+async function openProject(id,returnPage=currentProjectReturnPage,stagePage=returnPage,cutSheetAssignee=''){
  currentProjectReturnPage=returnPage;
+ currentCutSheetAssignee=cutSheetAssignee;
  document.querySelectorAll('.saved-photo[data-object-url]').forEach(image=>URL.revokeObjectURL(image.dataset.objectUrl));
  document.querySelectorAll('.survey-photo-card img').forEach(image=>{if(image.src.startsWith('blob:'))URL.revokeObjectURL(image.src)});
- const sameProject=String(currentProject)===String(id);currentProject=id;if(projectStagePages[returnPage]){currentWorkStage=projectStagePages[returnPage].stage;if(currentWorkStage==='boq')currentBoqSection=projectStagePages[returnPage].boqSection||'installer'}else if(!sameProject)currentWorkStage='survey';
+ const sameProject=String(currentProject)===String(id);currentProject=id;if(projectStagePages[stagePage]){currentWorkStage=projectStagePages[stagePage].stage;if(currentWorkStage==='boq')currentBoqSection=projectStagePages[stagePage].boqSection||'installer'}else if(!sameProject)currentWorkStage='survey';
  const lifecycleDefaults={stage:'lead',customer_contact_name:'',customer_phone:'',customer_email:'',utility_account_number:'',monthly_consumption_kwh:null,survey_summary:'',equipment:[],quote_total:null,quote_valid_until:'',quote_accepted_at:'',deposit_paid:false,deposit_paid_at:'',installation_scheduled_date:'',installation_completed_date:'',handover_date:'',balance_paid:false,balance_paid_at:'',utility_permit_status:'not_started',utility_permit_submitted_at:'',utility_permit_approved_at:'',warranty_start_date:'',monthly_report:null,annual_reports:[],cleanings:[]};
- const [d,surveyResponse,cutSheetResponse,boqResponse,lifecycleResponse]=await Promise.all([api('/projects/'+id),api('/projects/'+id+'/survey'),api('/projects/'+id+'/equipment-cut-sheet'),api('/projects/'+id+'/boq'),currentUser.role==='admin'?api('/projects/'+id+'/lifecycle'):Promise.resolve({lifecycle:lifecycleDefaults,stages:[]})]);
+ const cutSheetPath=currentCutSheetAssignee?`/projects/${id}/equipment-cut-sheet/${currentCutSheetAssignee}`:`/projects/${id}/equipment-cut-sheet`;
+ const [d,surveyResponse,cutSheetResponse,boqResponse,lifecycleResponse]=await Promise.all([api('/projects/'+id),api('/projects/'+id+'/survey'),api(cutSheetPath),api('/projects/'+id+'/boq'),currentUser.role==='admin'?api('/projects/'+id+'/lifecycle'):Promise.resolve({lifecycle:lifecycleDefaults,stages:[]})]);
  const lifecycle={...lifecycleDefaults,...lifecycleResponse.lifecycle};
  currentWorkflow=d.project.workflow_status;currentCanEditProject=currentUser.role==='field_worker'&&['unassigned','assigned','in_progress','changes_requested'].includes(currentWorkflow);
  const grouped={};d.items.forEach(i=>(grouped[i.category_name]??=[]).push(i));
@@ -360,7 +460,7 @@ async function openProject(id,returnPage=currentProjectReturnPage){
   <div id="surveyStage" class="work-stage">${surveySection(surveyResponse.survey,canEditSurvey,d.project)}</div>
   <div id="boqStage" class="work-stage" hidden>${projectBoq(boqResponse.items,canEditBoq,currentBoqSection)}</div>
   <div id="installationStage" class="work-stage" hidden><div class="panel"><div class="panel-head"><div><h3>ลงพื้นที่ติดตั้งอุปกรณ์</h3><p class="small muted">รายการตรวจสอบและผลการติดตั้ง</p></div><button type="button" class="btn secondary export-project-pdf" data-export-pdf="installation">สร้าง PDF</button></div><div id="inspectionList">${Object.entries(grouped).map(([name,items])=>`<div class="check-group"><h3>${esc(name)} <span class="tag">${items.length} รายการ</span></h3>${items.map(checkCard).join('')}</div>`).join('')||'<div class="empty">ยังไม่มีรายการตรวจติดตั้ง</div>'}</div></div></div>
-  <div id="cutSheetStage" class="work-stage" hidden>${equipmentCutSheet(cutSheetResponse.items,canEditCutSheet)}</div>
+  <div id="cutSheetStage" class="work-stage" hidden>${equipmentCutSheet(cutSheetResponse.items,canEditCutSheet,currentCutSheetAssignee)}</div>
   ${currentUser.role==='admin'?`<div id="lifecycleStage" class="work-stage" hidden>${projectLifecycle(lifecycle,lifecycleResponse.stages)}</div>`:''}`;
  $('#backProjects').onclick=()=>setPage(returnPage);if($('#deleteProject'))$('#deleteProject').onclick=()=>deleteProject(id,d.project.project_name,d.project.project_code);
  if($('#editProject'))$('#editProject').onclick=()=>{currentWorkStage='installation';openProject(id).then(()=>$('#installationStage').scrollIntoView({behavior:'smooth',block:'start'})).catch(error=>showNotice(error.message,true))};
@@ -389,7 +489,9 @@ function projectLifecycle(data,stages=[]){
 function lifecycleEquipmentRow(item={}){
  return `<div class="lifecycle-equipment-row"><input data-equipment-name maxlength="200" placeholder="ชื่ออุปกรณ์ เช่น แผง/อินเวอร์เตอร์/สายไฟ" value="${esc(item.name||'')}"><input data-equipment-quantity type="number" min="0" step="any" aria-label="จำนวน" placeholder="จำนวน" value="${esc(item.quantity??1)}"><input data-equipment-unit maxlength="40" aria-label="หน่วย" placeholder="หน่วย" value="${esc(item.unit||'ชิ้น')}"><input data-equipment-price type="number" min="0" step="0.01" aria-label="ราคาต่อหน่วย" placeholder="ราคาต่อหน่วย" value="${esc(item.unit_price??'')}"><button type="button" class="btn danger remove-lifecycle-equipment" aria-label="ลบอุปกรณ์">ลบ</button></div>`;
 }
-function equipmentCutSheet(items=[],editable=true){
+function equipmentCutSheet(items=[],editable=true,assignee=''){
+ const title=assignee==='contractor'?'ตัดสต็อกผู้รับเหมา':assignee==='installer'?'ตัดสต็อกผู้ติดตั้ง':'ใบตัดสต็อกอุปกรณ์';
+ const exportKind=assignee?`cut-sheet-${assignee}`:'cut-sheet';
  const saved=new Map(items.map(item=>[item.id,item]));
  const renderRow=(item,hasSize,custom=false)=>{
   const value=saved.get(item.id)||{};
@@ -399,7 +501,7 @@ function equipmentCutSheet(items=[],editable=true){
   const side=hasSize?'left':'right',customItems=items.filter(item=>item.custom&&item.side===side);
   return `<div class="cut-sheet-column" data-cut-side="${side}"><h4>${hasSize?'รายการ':'รายการอุปกรณ์เสริม'}</h4><div class="cut-sheet-row cut-sheet-header ${hasSize?'with-size':''}"><span>รายการ</span>${hasSize?'<span>ขนาด</span>':''}<span>จำนวน</span></div>${column.map(item=>renderRow(item,hasSize)).join('')}${customItems.map(item=>renderRow(item,hasSize,true)).join('')}${editable?`<button type="button" class="btn secondary add-cut-sheet-item" data-cut-add="${side}">＋ เพิ่มรายการ</button>`:''}</div>`;
  };
- return `<section class="panel equipment-cut-sheet"><div class="panel-head"><div><h3>ใบตัดสต็อกอุปกรณ์</h3></div><button type="button" class="btn secondary export-project-pdf" data-export-pdf="cut-sheet">สร้าง PDF</button></div><form id="equipmentCutSheetForm"><div class="cut-sheet-columns">${renderColumn(equipmentCutSheetColumns[0],true)}${renderColumn(equipmentCutSheetColumns[1],false)}</div>${editable?'<div class="form-actions"><button class="btn primary" type="submit">บันทึกใบตัดสต็อก</button></div>':'<p class="small muted">โครงการนี้ปิดการแก้ไขแล้ว แสดงข้อมูลที่บันทึกไว้เท่านั้น</p>'}</form></section>`;
+ return `<section class="panel equipment-cut-sheet"><div class="panel-head"><div><h3>${title}</h3></div><button type="button" class="btn secondary export-project-pdf" data-export-pdf="${exportKind}">สร้าง PDF</button></div><form id="equipmentCutSheetForm"><div class="cut-sheet-columns">${renderColumn(equipmentCutSheetColumns[0],true)}${renderColumn(equipmentCutSheetColumns[1],false)}</div>${editable?`<div class="form-actions"><button class="btn primary" type="submit">บันทึก${assignee?'ตัดสต็อก':'ใบตัดสต็อก'}</button></div>`:'<p class="small muted">โครงการนี้ปิดการแก้ไขแล้ว แสดงข้อมูลที่บันทึกไว้เท่านั้น</p>'}</form></section>`;
 }
 function projectBoq(items=[],editable=true,activeSection='installer'){
  const sections=[
@@ -538,7 +640,7 @@ function wireWorkStages(projectId,lifecycle={}){
   try{
    await api(`/projects/${projectId}/boq`,{method:'PUT',body:JSON.stringify({items})});
    showNotice('บันทึก BOQ แล้ว',false,false);
-   await openProject(projectId);
+   await openProject(projectId,currentProjectReturnPage,`boq-${currentBoqSection}-projects`);
    window.scrollTo({top:scrollY,behavior:'auto'});
   }catch(error){button.disabled=false;showNotice(error.message,true,false)}
  });
@@ -565,9 +667,10 @@ function wireWorkStages(projectId,lifecycle={}){
   }));
   button.disabled=true;
   try{
-   await api(`/projects/${projectId}/equipment-cut-sheet`,{method:'PUT',body:JSON.stringify({items})});
-   showNotice('บันทึกใบตัดสต็อกอุปกรณ์แล้ว',false,false);
-   await openProject(projectId);
+   const cutSheetPath=currentCutSheetAssignee?`/projects/${projectId}/equipment-cut-sheet/${currentCutSheetAssignee}`:`/projects/${projectId}/equipment-cut-sheet`;
+   await api(cutSheetPath,{method:'PUT',body:JSON.stringify({items})});
+   showNotice(currentCutSheetAssignee?`บันทึกตัดสต็อก${currentCutSheetAssignee==='contractor'?'ผู้รับเหมา':'ผู้ติดตั้ง'}แล้ว`:'บันทึกใบตัดสต็อกอุปกรณ์แล้ว',false,false);
+   await openProject(projectId,currentProjectReturnPage,'cut-sheet-projects',currentCutSheetAssignee);
    window.scrollTo({top:scrollY,behavior:'auto'});
   }catch(error){button.disabled=false;showNotice(error.message,true,false)}
  });
