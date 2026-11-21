@@ -164,7 +164,7 @@ if (process.env.CORS_ORIGIN) {
   app.use(cors({ origin: process.env.CORS_ORIGIN.split(',').map(origin => origin.trim()).filter(Boolean) }));
 }
 app.use(express.json({ limit: '1mb' }));
-app.use(express.static(path.join(__dirname, '..', 'frontend')));
+app.use(express.static(path.join(__dirname, '..', 'public')));
 
 /* ---------- brute-force protection (in memory, per process) ---------- */
 function createAttemptLimiter(windowMs) {

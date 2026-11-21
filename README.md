@@ -36,7 +36,7 @@
 3. คัดลอก `.env.example` เป็น `.env` แล้วใส่ค่าการเชื่อมต่อฐานข้อมูลและ `JWT_SECRET` ที่สุ่มยาวอย่างน้อย 32 ตัวอักษร
 4. ติดตั้ง dependencies:
    ```bash
-   npm ci --prefix backend
+   npm ci
    ```
 5. สร้างบัญชี Admin:
    ```bash
@@ -74,11 +74,11 @@ UPLOAD_DIR=uploads
 - `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`: ข้อมูล MySQL ภายนอกที่ Vercel เชื่อมต่อได้ ห้ามใช้ `localhost` หรือบัญชี `root`
 - `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_DRIVE_FOLDER_ID`: ตั้งค่าเพื่อเก็บรูปหลักฐานการตรวจใน Google Drive (รายละเอียดด้านล่าง)
 
-โปรเจกต์ export Express app สำหรับ Vercel โดยไม่เรียก `app.listen()` ใน serverless runtime และทำการเชื่อมต่อ/อัปเกรดฐานข้อมูลแบบ lazy เพียงครั้งเดียวต่อ instance หากการเชื่อมต่อล้มเหลว API ตอบ HTTP 503 และลอง initialize ใหม่ในคำขอถัดไป ไฟล์ `vercel.json` รวมไฟล์หน้าเว็บและฟอนต์ PDF ภาษาไทยไว้ใน Function
+โปรเจกต์ export Express app สำหรับ Vercel โดยไม่เรียก `app.listen()` ใน serverless runtime และทำการเชื่อมต่อ/อัปเกรดฐานข้อมูลแบบ lazy เพียงครั้งเดียวต่อ instance หากการเชื่อมต่อล้มเหลว API ตอบ HTTP 503 และลอง initialize ใหม่ในคำขอถัดไป ไฟล์หน้าเว็บอยู่ใน `public/` เพื่อให้ Vercel เสิร์ฟเป็น static assets และไฟล์ `vercel.json` รวมฟอนต์ PDF ภาษาไทยไว้ใน Function โปรเจกต์ต้องใช้ Node.js 22.x
 
 ฐานข้อมูลต้องมี schema พื้นฐานจาก `backend/schema.sql` ก่อน deploy ครั้งแรก และบัญชี DB ต้องได้รับสิทธิ์ที่จำเป็นต่อ migration ที่แอปรันอัตโนมัติ เมื่อเปลี่ยน schema ให้ตรวจสอบ migration และสิทธิ์ DB ก่อน deploy
 
-ตรวจสอบในเครื่องด้วย `npm --prefix backend start` แล้วเปิด `http://localhost:3000`; ตรวจ syntax ด้วย `node --check backend/server.js` และตรวจ JSON config ด้วย `node -e "JSON.parse(require('fs').readFileSync('vercel.json'))"`. หลังตั้งค่า Environment Variables แล้ว push branch ที่เชื่อมกับ Vercel หรือกด Redeploy ในหน้า Deployments
+ติดตั้ง dependencies ด้วย `npm ci` แล้วตรวจสอบในเครื่องด้วย `npm start` และเปิด `http://localhost:3000`; ตรวจ syntax ด้วย `node --check backend/server.js` และตรวจ JSON config ด้วย `node -e "JSON.parse(require('fs').readFileSync('vercel.json'))"`. หลังตั้งค่า Environment Variables และเลือก Node.js 22.x ใน Vercel แล้ว push branch ที่เชื่อมกับ Vercel หรือกด Redeploy ในหน้า Deployments
 
 สร้างผู้ใช้ฐานข้อมูลโดยใช้บัญชีที่มีสิทธิ์เฉพาะฐานข้อมูลนี้ แทนการใช้ root ใน production
 
@@ -141,7 +141,7 @@ ALTER TABLE inspection_photos
 ## โครงสร้างไฟล์
 ```text
 solar-inspection-system/
-├── frontend/
+├── public/
 │   ├── index.html
 │   ├── styles.css
 │   └── app.js
@@ -157,6 +157,8 @@ solar-inspection-system/
 │   └── server.js
 ├── .env.example
 ├── .gitignore
+├── package.json
+├── package-lock.json
 ├── docker-compose.yml
 ├── Dockerfile
 ├── server.js          # Vercel entrypoint

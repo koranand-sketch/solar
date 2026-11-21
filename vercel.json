@@ -1,9 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "npm ci --prefix backend",
+  "installCommand": "npm ci",
   "functions": {
     "server.js": {
-      "includeFiles": "{frontend,backend/fonts}/**",
+      "includeFiles": "backend/fonts/**",
       "maxDuration": 60
     }
   }
