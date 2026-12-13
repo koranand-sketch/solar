@@ -1,10 +1,35 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "npm ci",
-  "functions": {
-    "server.js": {
-      "includeFiles": "backend/fonts/**",
-      "maxDuration": 60
+  "services": {
+    "app": {
+      "root": ".",
+      "framework": "express",
+      "installCommand": "npm ci"
+    },
+    "backend": {
+      "root": "backend",
+      "framework": "express",
+      "installCommand": "npm ci",
+      "functions": {
+        "server.js": {
+          "includeFiles": "fonts/**",
+          "maxDuration": 60
+        }
+      }
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "backend"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "app"
+      }
+    }
+  ]
 }
